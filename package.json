@@ -15,15 +15,15 @@
     "vendre": "node scripts/vendre.js"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1"
+    "@playwright/test": "1.66.0"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "@fontsource/doto": "5.3.0",
-    "@fontsource/inter-tight": "5.3.0",
-    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/doto": "5.3.1",
+    "@fontsource/inter-tight": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
     "@tesseract.js-data/fra": "1.0.0",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0"
