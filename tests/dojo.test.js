@@ -162,7 +162,7 @@ function infractions(brut) {
   for (const d of sansLocal.match(DOMAINE) || []) if (!RESERVE.test(d)) res.push("domaine ni reserve ni neutralise : " + d);
   if (/\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(texte)) res.push("adresse IP");
   // deux detecteurs de numeros : le masquage du site, et un controle qui n'en depend pas
-  if (/\[NUM/i.test(Masquage.masquer(texte).texte) || /\d(?:[ .\-/_,()]*\d){6,}/.test(texte)) res.push("numero de telephone");
+  if (/\[NUM/i.test(Masquage.masquer(texte).texte) || /\d(?:[ .\p{Pd}/_,()·|]*\d){6,}/u.test(texte)) res.push("numero de telephone");
   if (/[*#]\d{2,}[*#]/.test(texte)) res.push("code USSD");
   return res;
 }
@@ -172,7 +172,7 @@ test("le detecteur de la regle 5 voit bien les infractions", () => {
     "wave.sn/paiement@", "Allez sur wave-sn.co/x?m=@", "wave-sn.co@", "wave-sn.co@messagerie.example", "ecrire a agent@banque.sn",
     "wave-sn\u3002com", "wave-sn\u2024com", "wave-sn\uff0ecom", "wave-sn\u200b.com", "41.82.10.5/login", "192.168.1.10",
     "Appelez le 77 123 45 67", "Appelez le +221771234567", "(77) 123 45 67", "77/123/45/67", "77_123_45_67", "77,123,45,67",
-    "77\u00a0123\u00a045\u00a067", "Tel771234567", "771234567F", "tapez #144*391#", "tapez *144#", "<a href=x>ici</a>"]) {
+    "77\u00a0123\u00a045\u00a067", "77\u2013123\u201345\u201367", "77\u00b7123\u00b745\u00b767", "77|123|45|67", "Tel771234567", "771234567F", "tapez #144*391#", "tapez *144#", "<a href=x>ici</a>"]) {
     assert.notDeepEqual(infractions(mauvais), [], mauvais);
   }
   for (const bon of ["allez sur faceb00k[.]com", "recrutement-entreprise@messagerie.example", "Num\u00e9ro (77 XXX XX XX)", "Fin. Suite",

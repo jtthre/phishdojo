@@ -35,7 +35,7 @@ window.PDS_DOJO = {
         passages: [
           { t: "Cher client,", pourquoi: "Une formule impersonnelle ne prouve rien à elle seule : beaucoup de vrais SMS commencent ainsi." },
           { t: "votre compte sera suspendu aujourd'hui à 18 h.", indice: true, pourquoi: "Menace et délai très court : on veut vous faire agir avant de réfléchir." },
-          { t: "[demande de confirmer votre code secret]", indice: true, pourquoi: "Votre code se tape dans l'application, et nulle part ailleurs. Personne n'a à vous demander de le communiquer." },
+          { t: "[demande de confirmer votre code secret]", indice: true, pourquoi: "Votre code, vous le saisissez vous-même dans l'application ou le menu officiel du service. Personne n'a à vous demander de le communiquer." },
           { t: "Adresse indiquée : mobile-money-verification[.]example", indice: true, pourquoi: "L'adresse contient des mots rassurants, mais ce n'est pas celle de votre service. Passez toujours par l'application." },
           { t: "[formule de politesse]", pourquoi: "Une politesse banale, présente dans les vrais messages comme dans les faux." }
         ],
@@ -58,7 +58,7 @@ window.PDS_DOJO = {
         passages: [
           { t: "C'est moi, voici mon nouveau numéro.", indice: true, pourquoi: "Un nouveau numéro se confirme par l'ancien. Une photo de profil se copie en quelques secondes." },
           { t: "Je ne peux pas t'appeler, mon micro est cassé.", indice: true, pourquoi: "Il écarte d'avance la vérification la plus simple : entendre sa voix." },
-          { t: "J'ai besoin de 50 000 F avant midi.", indice: true, pourquoi: "De l'argent et une heure limite : la pression est là pour vous empêcher de vérifier." },
+          { t: "[demande urgente d'argent, avant midi]", indice: true, pourquoi: "De l'argent et une heure limite : la pression est là pour vous empêcher de vérifier." },
           { t: "[demande d'envoyer l'argent sur le compte d'un tiers]", indice: true, pourquoi: "Le bénéficiaire n'est pas la personne qui demande : c'est le compte de l'escroc." },
           { t: "Je suis en déplacement cette semaine.", pourquoi: "Un détail ordinaire : il ne prouve rien, et n'a rien d'alarmant à lui seul." },
           { t: "J'espère que tu vas bien.", pourquoi: "Une phrase gentille ne prouve rien, dans un sens comme dans l'autre." }
@@ -132,7 +132,7 @@ window.PDS_DOJO = {
           { t: "Votre profil est retenu, sans entretien.", indice: true, pourquoi: "Une entreprise rencontre ou appelle les candidats avant de les embaucher." },
           { t: "[description du poste : Dakar, temps plein]", pourquoi: "Une information ordinaire, qui ne prouve rien." },
           { t: "[demande de payer des frais de dossier]", indice: true, pourquoi: "Un employeur ne fait jamais payer un candidat." },
-          { t: "Envoyez aussi une photo de votre pièce d'identité.", indice: true, pourquoi: "Avant tout contrat, cette copie peut servir à usurper votre identité." }
+          { t: "[demande d'une photo de votre pièce d'identité]", indice: true, pourquoi: "Avant tout contrat, cette copie peut servir à usurper votre identité." }
         ],
         bilan: "L'adresse de l'expéditeur est aussi un signal : une messagerie ouverte à tous, pas le domaine de l'entreprise. Vérifiez l'offre auprès de l'entreprise elle-même."
       }
