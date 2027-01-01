@@ -8,23 +8,6 @@ function surveillerSorties(page) {
   return sorties;
 }
 
-test("s'entrainer : douze situations, explication et score final", async ({ page }) => {
-  const sorties = surveillerSorties(page);
-  await page.goto("/apprendre.html");
-  await page.click("#start");
-  for (let i = 0; i < 12; i++) {
-    await expect(page.locator("#prog-txt")).toContainText(`${i + 1}`);
-    await page.locator("#choices .choice").first().click();
-    await expect(page.locator("#verdict")).toBeVisible();
-    await expect(page.locator("#v-methode")).not.toBeEmpty();
-    await expect(page.locator("#choices .choice.good")).toHaveCount(1);
-    await page.click("#next");
-  }
-  await expect(page.locator("#fin")).toBeVisible();
-  await expect(page.locator("#score")).toHaveText(/^\d+ \/ 12$/);
-  expect(sorties).toEqual([]);
-});
-
 test("ou signaler : plateforme officielle et liens sans referent", async ({ page }) => {
   const sorties = surveillerSorties(page);
   await page.goto("/ou-signaler.html");

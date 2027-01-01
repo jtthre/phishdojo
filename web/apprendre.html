@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Douze situations d'arnaque vécues au Sénégal : choisissez le bon réflexe.">
+<meta name="description" content="Le Dojo : des situations et des messages d'arnaque à décortiquer, pour apprendre à repérer les pièges sans risque.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -27,35 +27,37 @@
 
   <main class="app">
     <section class="hero">
-      <h1 data-t="apTitle"></h1>
-      <p data-t="apLead"></p>
+      <h1 data-t="djTitre"></h1>
+      <p data-t="djLead"></p>
     </section>
 
-    <section class="card" id="intro">
-      <div><button type="button" class="btn primary" id="start" data-t="apStart"></button></div>
-    </section>
+    <!-- accueil du Dojo : parcours et modules, construits par apprendre.js -->
+    <div class="dj-accueil" id="accueil"></div>
 
-    <section class="card" id="jeu" hidden aria-live="polite">
-      <div class="progress"><span id="prog-txt"></span><div class="bar" aria-hidden="true"><span id="prog-bar"></span></div></div>
-      <p class="scene" id="scene"></p>
-      <div class="choices" id="choices"></div>
-      <div class="verdict" id="verdict" hidden>
-        <strong id="v-titre"></strong>
-        <span id="v-why"></span>
-        <span class="method" id="v-methode"></span>
+    <section class="card" id="jeu" hidden aria-labelledby="jeu-titre">
+      <div class="dj-entete">
+        <h2 id="jeu-titre" tabindex="-1"></h2>
+        <button type="button" class="btn" id="quitter" data-t="djQuitter"></button>
       </div>
+      <div class="progress"><span id="prog-txt"></span><div class="bar" aria-hidden="true"><span id="prog-bar"></span></div></div>
+      <div class="dj-exercice" id="exercice"></div>
+      <div class="verdict" id="verdict" tabindex="-1" hidden></div>
       <div><button type="button" class="btn primary" id="next" hidden></button></div>
     </section>
 
-    <section class="card" id="fin" hidden aria-live="polite">
-      <h2 data-t="apScoreTitle"></h2>
+    <section class="card" id="fin" hidden aria-labelledby="fin-titre">
+      <h2 id="fin-titre" tabindex="-1" data-t="apScoreTitle"></h2>
       <p class="score" id="score"></p>
       <p id="grade"></p>
+      <div id="fin-ceinture"></div>
       <div class="row">
+        <button type="button" class="btn primary" id="retour" data-t="djRetour"></button>
         <button type="button" class="btn" id="restart" data-t="apRestart"></button>
-        <a class="btn primary" href="signaler.html" data-t="apReport"></a>
       </div>
+      <p class="hint"><a class="ext" href="signaler.html" data-t="apReport"></a></p>
     </section>
+
+    <p class="hint" id="local"><span data-t="djLocal"></span> <button type="button" class="dj-effacer" id="effacer" data-t="djEffacer" hidden></button></p>
   </main>
 
   <footer data-t="footer"></footer>
@@ -63,6 +65,8 @@
 <script src="i18n.js"></script>
 <script src="commun.js"></script>
 <script src="situations.js"></script>
+<script src="dojo-contenu.js"></script>
+<script src="dojo-moteur.js"></script>
 <script src="apprendre.js"></script>
 </body>
 </html>

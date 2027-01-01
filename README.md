@@ -9,7 +9,7 @@ La première édition vise le Sénégal : les arnaques au mobile money par SMS, 
 | Pilier | Ce qui existe | Ce qui vient |
 | --- | --- | --- |
 | **Vérifier** | Le classifieur d'URL LightGBM ([ml/](ml/README.md)) tourne dans le navigateur : verdict, propriétaire réel du lien, raisons (SHAP), sans aucune requête réseau. Calculs identiques à Python au bit près, vérifiés en CI | Messages et fichiers (phase D). Pack Sénégal et correctif `www.` faits : faux positifs au seuil « 90 % » de 42 % à 3 % sur les pages `.sn` légitimes et de 94 % à 1,7 % sur les pages d'accueil en `www.` ([avant / après](ml/reports/reentrainement_sn.md)) ; en contrepartie, de 1,4 % à 8,3 % sur les pages profondes de sites français ; angle mort : le phishing hébergé en `.sn` |
-| **S'entraîner** | 12 situations locales ; premier jeu de défis URL et duel contre l'IA ([archives](archives/jeu-url-v0/)) | Un Dojo à deux parcours, grand public et analyste (phase C) |
+| **S'entraîner** | Le Dojo, parcours grand public : 12 situations locales, 9 messages à décortiquer (dont des messages sains, pour apprendre à ne pas crier au loup), une ceinture ; progression gardée sur l'appareil | Parcours analyste : adresses imitées, duel contre le modèle, e-mails complets, redirections, pièces jointes (suite de la phase C) |
 | **Signaler** | Collecte anonymisée, masquage sur l'appareil, base verrouillée (V1, en mode test) | Ouverture au public après la checklist d'ouverture |
 | **Observer** | — | Tendances, flux STIX 2.1 pour MISP, règle Sigma pour Wazuh (phase E) |
 
@@ -22,7 +22,7 @@ La première édition vise le Sénégal : les arnaques au mobile money par SMS, 
 | `index.html` · Accueil | Les quatre piliers, le « lequel est le vrai ? », les chiffres du modèle, l'accès au signalement et au Dojo |
 | `verifier.html` · Vérifier | Coller un lien ou un message : chaque lien est analysé sur le téléphone par le modèle, avec ses raisons et des détails pour analyste |
 | `signaler.html` · Signaler | Coller un message ou une capture, vérifier l'aperçu masqué, envoyer |
-| `apprendre.html` · S'entraîner | 12 situations locales (faux code d'annulation, faux agent, faux gain, QR code détourné…) : choisir le bon réflexe |
+| `apprendre.html` · S'entraîner | Le Dojo : choisir le bon réflexe dans 12 situations locales, puis cocher les indices d'arnaque dans des messages inventés et rendre un verdict |
 | `ou-signaler.html` · Où signaler | Que faire dans l'heure, plateforme de la Police nationale, dépôt de plainte |
 | `modele.html` · Le modèle | Le détecteur de liens : l'audit de départ, la méthode, les résultats en alertes par jour, l'audit de mon propre modèle et ses limites |
 
@@ -100,6 +100,7 @@ Pour le classifieur d'URL (Python, depuis `ml/`), voir [ml/README.md](ml/README.
 web/                 site statique (GitHub Pages)
   index.html         page d'accueil
   verifier.html      vérificateur de liens (moteur-url.js + modele/url-lgbm.js, exporté par ml/exporter_web.py)
+  apprendre.html     le Dojo (dojo-moteur.js : correction et ceintures ; dojo-contenu.js, situations.js : contenu)
   signaler.html      page de signalement
   masquage.js        masquage, aussi utilisé par les tests Node
   signaler.js        logique de la page
@@ -121,8 +122,8 @@ La refonte d'octobre 2026 réunit le classifieur d'URL et la collecte en un seul
 | Phase | Contenu | État |
 | --- | --- | --- |
 | A. Fondations | Fusion des deux projets, nouveau nom, packs pays, architecture des pages, système de design et logo | Terminée |
-| B. Vérificateur local | Le classifieur d'URL dans le navigateur, test de parité Python ↔ navigateur, sites `.sn` mesurés, page « Le modèle » | En cours : vérificateur et parité livrés |
-| C. Dojo | Parcours grand public et analyste, imitations d'URL générées, duel contre le modèle, campagnes réelles sourcées et neutralisées | À venir |
+| B. Vérificateur local | Le classifieur d'URL dans le navigateur, test de parité Python ↔ navigateur, sites `.sn` mesurés, page « Le modèle » | Terminée |
+| C. Dojo | Parcours grand public et analyste, imitations d'URL générées, duel contre le modèle, campagnes réelles sourcées et neutralisées | En cours : moteur et parcours grand public |
 | D. Réputation et fichiers | Analyse locale des PDF, Office, SVG et HTML ; réputation à la demande, sans envoyer de fichier | À venir |
 | E. Observatoire | Agrégats publics, flux STIX 2.1 vers MISP, règle Sigma pour Wazuh, vieillissement du modèle | À venir |
 
