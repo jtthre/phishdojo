@@ -48,6 +48,7 @@ Interface en français, thème clair ou sombre, utilisable sur un téléphone d'
 | Catégorie | Résultat |
 | --- | --- |
 | Numéros, montants, références, codes, e-mails | 0 fuite (bloquant en CI) |
+| Numéros écrits autrement : parenthèses, barres, doubles espaces, emoji, chiffres arabes, dans un lien… (97 écritures, `tests/formes_numeros.js`) | 0 fuite, dans le navigateur et dans la base (bloquant en CI) |
 | Noms connus ou précédés d'un marqueur (« de », « M. », « Madame »…) | 0 fuite (bloquant en CI) |
 | Noms inconnus sans marqueur | Non masqués automatiquement : couverts par le masquage manuel et la relecture avant publication |
 
