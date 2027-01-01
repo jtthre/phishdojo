@@ -182,6 +182,43 @@ footer { color: var(--texte-2); font-size: 14px; border-top: 1px solid var(--lig
 .method { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.04em; color: var(--texte-2); }
 .score { font-weight: 400; font-size: clamp(56px, 15vw, 96px); line-height: 1; letter-spacing: -0.04em; margin: 0; }
 
+/* ------------------------------------------------------------------ le Dojo */
+.dj-accueil { display: flex; flex-direction: column; gap: 22px; }
+.dj-accueil:empty { display: none; }
+.dj-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.dj-entete h2:focus:not(:focus-visible), #fin-titre:focus:not(:focus-visible), .verdict:focus:not(:focus-visible) { outline: none; }
+.dj-etiquette { display: inline-block; padding: 4px 8px; border: 1px solid var(--ligne-forte); color: var(--texte-2); }
+.dj-ceinture { display: grid; gap: 6px; }
+.dj-ceinture strong { font-size: 17px; }
+/* jauge a l'encre : l'accent reste reserve a l'action et a l'alerte */
+.dj-jauge { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; max-width: 320px; }
+.dj-jauge span { height: 10px; border: 1px solid var(--texte-2); }
+.dj-jauge .plein { background: var(--encre-forte); border-color: var(--encre-forte); }
+.dj-modules { list-style: none; margin: 0; padding: 0; }
+.dj-modules li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-top: 1px solid var(--ligne-forte); }
+.dj-modules li > div { flex: 1 1 260px; display: grid; gap: 4px; }
+.dj-modules h3 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.dj-modules p { margin: 0; color: var(--texte-2); }
+.dj-modules .mono { color: var(--texte-2); }
+.dj-exercice { display: flex; flex-direction: column; gap: 16px; }
+.dj-exercice p { margin: 0; }
+.dj-message { border: 1px solid var(--texte-2); background: var(--fond); }
+.dj-message-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; border-bottom: 1px solid var(--ligne-forte); color: var(--texte-2); overflow-wrap: anywhere; }
+.dj-passages { list-style: none; margin: 0; padding: 0; }
+.dj-passages li + li { border-top: 1px solid var(--ligne); }
+.dj-passage { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-height: 48px; padding: 11px 14px; border: 0; background: transparent; text-align: left; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+button.dj-passage:hover { background: var(--surface-2); }
+.dj-case { flex: none; width: 18px; height: 18px; margin-top: 3px; border: 2px solid var(--texte-2); }
+.dj-passage[aria-pressed="true"] { background: var(--surface-2); }
+.dj-passage[aria-pressed="true"] .dj-case { background: var(--encre-forte); border-color: var(--encre-forte); box-shadow: inset 0 0 0 3px var(--fond); }
+.dj-note { display: grid; gap: 2px; padding: 0 14px 12px; color: var(--texte-2); font-size: 15px; }
+.dj-note .mono { font-weight: 600; }
+.dj-trouve { border-left: 3px solid var(--ok); }
+.dj-trouve .mono { color: var(--ok); }
+.dj-manque, .dj-fausse { border-left: 3px solid var(--ko); }
+.dj-manque .mono, .dj-fausse .mono { color: var(--ko); }
+.dj-effacer { border: 0; background: none; padding: 6px 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
 /* ------------------------------------------------------------------ où signaler */
 .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
 .steps li::marker { font-family: var(--f-mono); font-weight: 600; color: var(--accent-texte); }
