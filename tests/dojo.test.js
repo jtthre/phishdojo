@@ -28,7 +28,8 @@ test("qcm : seule la bonne reponse compte", () => {
 
 test("indices : trouves, manques et fausses alertes sont comptes", () => {
   const r = D.corrigerIndices(scam, [true, true, true, false, true], true);
-  assert.deepEqual({ ...r }, { trouves: 3, manques: 1, fausses: 1, total: 4, verdictOk: true, ok: true });
+  assert.deepEqual({ ...r }, { trouves: 3, manques: 1, fausses: 1, total: 4, verdictOk: true, ok: false }, "le seul passage sain est coche");
+  assert.equal(D.corrigerIndices(scam, [true, true, true], true).ok, true);
 });
 
 test("indices : il faut le bon verdict, la moitie des indices et pas trop de fausses alertes", () => {
@@ -36,8 +37,9 @@ test("indices : il faut le bon verdict, la moitie des indices et pas trop de fau
   assert.equal(D.corrigerIndices(scam, [true], true).ok, false, "un indice sur quatre ne suffit pas");
   assert.equal(D.corrigerIndices(scam, [true, true, true, true], false).ok, false, "mauvais verdict");
   assert.equal(D.corrigerIndices(scam, [], true).ok, false, "verdict juste mais rien de coche");
-  const large = { arnaque: true, passages: [{ indice: true }, {}, {}] };
-  assert.equal(D.corrigerIndices(large, [true, true, true], true).ok, false, "tout cocher ne paie pas");
+  const deuxSains = { arnaque: true, passages: [{ indice: true }, { indice: true }, {}, {}] };
+  assert.equal(D.corrigerIndices(deuxSains, [true, true, true], true).ok, true, "une fausse alerte sur deux passages sains");
+  assert.equal(D.corrigerIndices(deuxSains, [true, true, true, true], true).ok, false, "tout cocher");
 });
 
 test("indices : un message sain se reussit sans rien cocher", () => {
@@ -69,9 +71,7 @@ test("ceinture : elle porte sur tout le parcours, aux seuils annonces", () => {
   assert.equal(niveau(10, 0), 1, "un seul module parfait ne suffit pas pour la verte");
   assert.deepEqual([niveau(4, 3), niveau(4, 4), niveau(6, 6), niveau(8, 7), niveau(9, 9)], [0, 1, 2, 3, 4]);
   assert.equal(D.ceinture([], {}).niveau, 0, "parcours vide");
-  const textes = ctx;
-  vm.runInContext(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"), textes);
-  const t = textes.window.PDS_I18N.fr;
+  const t = ctx.window.PDS_I18N.fr;
   assert.equal(t.djCeintures.length, D.SEUILS.length + 1);
   assert.match(t.djRegle, new RegExp(`${Math.round(D.SEUILS[3] * 100)} %`), "la regle affichee suit le seuil du moteur");
 });
@@ -103,12 +103,27 @@ for (const [langue, contenu] of Object.entries(DOJO)) {
       assert.ok(m.canal && m.de && m.contexte && m.bilan, m.id);
       assert.ok(m.passages.length >= 3, m.id);
       for (const p of m.passages) assert.ok(p.t && p.pourquoi && p.pourquoi.length > 20, m.id + " : " + p.t);
-      if (m.arnaque) assert.ok(indices >= 2, m.id + " : au moins deux indices");
+      if (m.arnaque) assert.ok(indices >= 2 && m.passages.length - indices >= 2, m.id + " : au moins deux indices et deux passages sains");
       else assert.equal(indices, 0, m.id + " : un message sain n'a aucun indice");
     }
     // assez de messages sains pour que « tout est une arnaque » ne soit pas une bonne strategie
     const sains = messages.filter((m) => !m.arnaque).length;
     assert.ok(sains / messages.length >= 0.3, `${sains} messages sains sur ${messages.length}`);
+  });
+
+  test(`messages (${langue}) : aucune reponse toute faite ne reussit`, () => {
+    const tout = (m) => m.passages.map(() => true);
+    let sansLire = 0;
+    for (const m of messages) {
+      assert.equal(D.corrigerIndices(m, tout(m), true).ok, false, m.id + " : tout cocher, « arnaque »");
+      assert.equal(D.corrigerIndices(m, tout(m), false).ok, false, m.id + " : tout cocher, « rien d'anormal »");
+      assert.equal(D.corrigerIndices(m, [], true).ok, false, m.id + " : ne rien cocher, « arnaque »");
+      if (D.corrigerIndices(m, [], false).ok) sansLire++;
+    }
+    assert.ok(sansLire / messages.length <= 0.4, "« rien d'anormal » partout ne reussit que les messages sains");
+    // les crochets ne trahissent pas la reponse : on en trouve aussi sur des passages sains
+    const resumes = messages.flatMap((m) => [...m.passages]).filter((p) => /^\[.+\]$/.test(p.t));
+    assert.ok(resumes.filter((p) => !p.indice).length >= resumes.length / 3, "trop de crochets sur les seuls indices");
   });
 
   test(`parcours (${langue}) : identifiants uniques et sources existantes`, () => {
@@ -128,30 +143,40 @@ function textes(valeur, chemin, sortie) {
   else if (valeur && typeof valeur === "object") for (const k of Object.keys(valeur)) textes(valeur[k], chemin + "." + k, sortie);
   return sortie;
 }
-const TOUS = textes(SITUATIONS, "situations", []).concat(textes(DOJO, "dojo", []));
+vm.runInContext(fs.readFileSync(path.join(WEB, "i18n.js"), "utf8"), ctx);
+const INTERFACE = Object.fromEntries(Object.entries(ctx.window.PDS_I18N.fr).filter(([k]) => /^(dj|ap|acDojo|acT\d)/.test(k)));
+const TOUS = textes(SITUATIONS, "situations", []).concat(textes(DOJO, "dojo", []), textes(INTERFACE, "interface", []));
 
 // Ce qui ressemble a un nom de domaine : deux etiquettes ou plus separees par un point sans espace.
 const DOMAINE = /[a-z0-9\u00c0-\uffff](?:[a-z0-9\u00c0-\uffff-]*[a-z0-9\u00c0-\uffff])?(?:\.[a-z0-9\u00c0-\uffff-]+)*\.[a-z\u00c0-\uffff][a-z0-9\u00c0-\uffff-]+/giu;
 const RESERVE = /\.(example|test|invalid)$/i;
 
-function infractions(texte) {
+function infractions(brut) {
   const res = [];
+  // formes exotiques ramenees aux formes simples : pleine chasse, points ideographiques, caracteres invisibles
+  const texte = brut.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/\u3002/g, ".");
   if (/https?:|ftp:|javascript:|data:/i.test(texte)) res.push("adresse active (ecrire hxxps)");
   if (/<\/?[a-z]|&#?\w+;/i.test(texte)) res.push("HTML");
-  // adresse e-mail : seul ce qui suit l'arobase est un domaine
-  for (const d of texte.replace(/[^\s@]+@/g, "").match(DOMAINE) || []) if (!RESERVE.test(d)) res.push("domaine ni reserve ni neutralise : " + d);
-  // le masquage du site sert de detecteur : aucun vrai numero ne doit s'y trouver
-  if (/\[NUM/i.test(Masquage.masquer(texte).texte)) res.push("numero de telephone");
+  // adresse e-mail : seul ce qui suit l'arobase est un domaine, si la partie gauche n'en imite pas un
+  const sansLocal = texte.replace(/(?<![\w.+-])[\w+-]+@(?=[a-z0-9-]+[.[])/gi, "");
+  for (const d of sansLocal.match(DOMAINE) || []) if (!RESERVE.test(d)) res.push("domaine ni reserve ni neutralise : " + d);
+  if (/\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(texte)) res.push("adresse IP");
+  // deux detecteurs de numeros : le masquage du site, et un controle qui n'en depend pas
+  if (/\[NUM/i.test(Masquage.masquer(texte).texte) || /\d(?:[ .\-/_,()]*\d){6,}/.test(texte)) res.push("numero de telephone");
+  if (/[*#]\d{2,}[*#]/.test(texte)) res.push("code USSD");
   return res;
 }
 
 test("le detecteur de la regle 5 voit bien les infractions", () => {
-  for (const mauvais of ["allez sur faceb00k.com", "https://exemple.test/x", "voir www.wave-sn.co/login", "pаypal.com",
-    "Appelez le 77 123 45 67", "Appelez le +221771234567", "<a href=x>ici</a>", "ecrire a agent@banque.sn"]) {
+  for (const mauvais of ["allez sur faceb00k.com", "https://exemple.test/x", "voir www.wave-sn.co/login", "p\u0430ypal.com",
+    "wave.sn/paiement@", "Allez sur wave-sn.co/x?m=@", "wave-sn.co@", "wave-sn.co@messagerie.example", "ecrire a agent@banque.sn",
+    "wave-sn\u3002com", "wave-sn\u2024com", "wave-sn\uff0ecom", "wave-sn\u200b.com", "41.82.10.5/login", "192.168.1.10",
+    "Appelez le 77 123 45 67", "Appelez le +221771234567", "(77) 123 45 67", "77/123/45/67", "77_123_45_67", "77,123,45,67",
+    "77\u00a0123\u00a045\u00a067", "Tel771234567", "771234567F", "tapez #144*391#", "tapez *144#", "<a href=x>ici</a>"]) {
     assert.notDeepEqual(infractions(mauvais), [], mauvais);
   }
-  for (const bon of ["allez sur faceb00k[.]com", "recrutement.entreprise@messagerie.example", "Numéro (77 XXX XX XX)", "Fin. Suite",
-    "hxxps://exemple[.]com/x", "Réglez 1 500 F […]"]) {
+  for (const bon of ["allez sur faceb00k[.]com", "recrutement-entreprise@messagerie.example", "Num\u00e9ro (77 XXX XX XX)", "Fin. Suite",
+    "hxxps://exemple[.]com/x", "30 000 F deviennent 90 000 F", "[demande de payer des frais]"]) {
     assert.deepEqual(infractions(bon), [], bon);
   }
 });
@@ -161,10 +186,10 @@ test("regle 5 : aucun lien actif, aucun domaine reel, aucun vrai numero dans le 
   for (const [chemin, texte] of TOUS) assert.deepEqual(infractions(texte), [], chemin + " : " + texte);
 });
 
-test("regle 5 : les messages d'arnaque sont des extraits, jamais des scripts complets", () => {
+test("regle 5 : la demande de l'escroc est resumee, jamais redigee", () => {
   for (const contenu of Object.values(DOJO)) {
     for (const m of contenu.messages.filter((x) => x.arnaque)) {
-      assert.ok(m.passages.some((p) => p.t.includes("[…]")), m.id + " : marquer la coupure avec […]");
+      assert.ok(m.passages.some((p) => p.indice && /^\[.+\]$/.test(p.t)), m.id + " : resumer la demande entre crochets");
     }
   }
 });

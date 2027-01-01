@@ -19,17 +19,17 @@
 
   // coches : tableau de booleens, un par passage
   function corrigerIndices(ex, coches, ditArnaque) {
-    var r = { trouves: 0, manques: 0, fausses: 0, total: 0, verdictOk: ditArnaque === ex.arnaque, ok: false };
+    var sains = 0, r = { trouves: 0, manques: 0, fausses: 0, total: 0, verdictOk: ditArnaque === ex.arnaque, ok: false };
     for (var i = 0; i < ex.passages.length; i++) {
       var indice = !!ex.passages[i].indice;
-      if (indice) r.total++;
+      if (indice) r.total++; else sains++;
       if (indice && coches[i]) r.trouves++;
       if (indice && !coches[i]) r.manques++;
       if (!indice && coches[i]) r.fausses++;
     }
-    // reussi : bon verdict, au moins la moitie des indices, et pas plus de fausses alertes que
-    // d'indices trouves (pour un message sain : aucune fausse alerte)
-    r.ok = r.verdictOk && r.trouves * 2 >= r.total && r.fausses <= r.trouves;
+    // reussi : bon verdict, au moins la moitie des indices, au plus la moitie des passages sains
+    // coches a tort (message sain : aucun). Tout cocher sans lire ne reussit donc jamais.
+    r.ok = r.verdictOk && r.trouves * 2 >= r.total && (ex.arnaque ? r.fausses * 2 <= sains : r.fausses === 0);
     return r;
   }
 
