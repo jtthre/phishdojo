@@ -3,14 +3,14 @@
  * Principe : le message est masque AVANT tout envoi. Ce qui part vers le serveur ne contient
  * plus de numero, de montant, de reference, de code, d'e-mail ni de nom reconnu. Le serveur
  * reapplique les regles deterministes (numeros, e-mails, references, longues suites de
- * chiffres) en seconde ligne de defense : voir supabase/schema.sql.
+ * chiffres) en seconde ligne de defense : voir supabase/migrations/.
  *
  * Ce module ne depend de rien et s'utilise aussi sous Node (tests de fuite).
  */
 (function (root) {
   "use strict";
 
-  var VERSION = "m1";
+  var VERSION = "m2";
 
   var J = {
     tel: "[NUMÉRO]",
@@ -89,13 +89,68 @@
     "|\\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\\.(?:" + TLD + ")\\b(?:\\/[^\\s<>\"'«»]*)?",
     "gi");
 
-  // Numeros senegalais (mobiles 70-78, fixes 33) avec ou sans indicatif, puis tout numero
-  // international, puis toute suite d'au moins 8 chiffres (eventuellement separes).
-  var SEP = "[\\s.\\-\\u00a0]?";
+  // Entre deux chiffres d'un numero, tout ce qui n'est ni une lettre ni un chiffre compte comme
+  // separateur, jusqu'a cinq caracteres (un emoji compte pour un) : « (77) 123 », « 77/123 »,
+  // « 77 - 123 ». Enumerer les separateurs un par un laissait passer tous ceux auxquels on n'avait
+  // pas pense. Le caractere nul est exclu : il entoure les elements proteges (voir proteger).
+  var LETTRE = "A-Za-zÀ-ÖØ-öø-ÿŒœŸ";
+  function sepSauf(exclus) {
+    return "(?:%20|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^0-9" + LETTRE + "\\u0000\\uD800-\\uDFFF" + exclus + "]){0,5}";
+  }
+  var SEP = sepSauf(""), SEP_INTL = sepSauf("+"), SEP_LONG = sepSauf(":");
+  // Une lettre est admise devant un numero (« Wave77 123 45 67 »), sauf si tout tient en un seul
+  // jeton (« CI771234567 ») : c'est alors une reference, masquee en entier par RE_REF.
+  function pasUnJeton(n) { return "(?!\\d(?:[._\\/\\-]{0,5}\\d){" + (n - 1) + "})"; }
+
+  // 1. Numeros senegalais (mobiles 70-78, fixes 30 et 33) en 2-3-2-2, avec ou sans indicatif,
+  // sans s'arreter au milieu d'une suite (« 70808, 06.17.99.08.11 ») : la regle 3 la prend entiere.
+  // Un point suivi de trois chiffres ou plus commence un montant (« 77 123 45 67.500F »).
+  var OP_SN = "(?:7[0-8]|3[03])";
   var RE_TEL_SN = new RegExp(
-    "(?:(?:\\+|00)\\s?221" + SEP + "|\\b221" + SEP + ")?\\b(?:7[0-8]|3[03])" + SEP + "\\d{3}" + SEP + "\\d{2}" + SEP + "\\d{2}\\b", "g");
-  var RE_TEL_INTL = /(?:\+|\b00)\d[\d\s.\- ()]{6,18}\d/g;
-  var RE_LONG = /\d(?:[\s.\- ]?\d){7,}/g;
+    "(^|[^0-9" + LETTRE + "]|%20|[" + LETTRE + "]" + pasUnJeton(9) + ")" +
+    "(?:(?:\\((?:\\+|00)?\\s?221\\)|(?:\\+|00)?\\s?221)" + SEP + ")?" +
+    "(?:\\(" + OP_SN + "\\)|\\[" + OP_SN + "\\]|7" + SEP + "[0-8]|3" + SEP + "[03])" +
+    SEP + "\\d{3}" + SEP + "\\d{2}" + SEP + "\\d{2}(?![_\\/\\-]?\\d|\\.\\d{1,2}(?!\\d))", "g");
+  // 2. Numeros avec « + » et indicatif.
+  var RE_TEL_INTL = new RegExp(
+    "(?:\\(\\+\\d{1,3}\\)|\\+" + SEP_INTL + "\\d)(?:" + SEP_INTL + "\\d){6,}", "g");
+  // 3. Toute suite d'au moins 8 chiffres, quel que soit son decoupage. « : » n'y separe pas deux
+  // chiffres, pour garder les horaires (« 08:00 - 18:00 »).
+  var RE_LONG = new RegExp("\\d(?:" + SEP_LONG + "\\d){7,}", "g");
+  // La meme, quand un espace (ou « # », « ( »...) la coupe : passe avant les references, sinon
+  // « Moov76 12 34 56 » deviendrait « [RÉFÉRENCE] 12 34 56 ». Elle part du vrai debut de la suite,
+  // jamais du milieu.
+  var LIENS = "[.,_()\\/+\\-]";
+  var RE_LONG_COUPE = new RegExp(
+    "(^" + LIENS + "{0,5}|%20|[^0-9A-Za-z.,_()\\/+\\-]" + LIENS + "{0,5}|[A-Za-z]" + LIENS + "{1,5}|[A-Za-z]" + pasUnJeton(8) + ")" +
+    "(?=[\\d.\\-_\\/]*[^0-9" + LETTRE + "\\u0000.\\-_\\/])\\d(?:" + SEP_LONG + "\\d){7,}", "g");
+  // Dans le chemin d'une adresse, « / » separe des dossiers (« /2026/10/05/12 ») : il ne compte
+  // comme separateur que pour un numero senegalais.
+  var RE_LONG_CHEMIN = new RegExp("\\d(?:" + sepSauf(":\\/") + "\\d){7,}", "g");
+
+  // Dates jj/mm/aaaa et jj/mm/aa, mises a l'abri avant la recherche des numeros. Une date collee
+  // a d'autres chiffres (« 06/12/10/26/78 ») est un numero, et une date prise dans un jeton avec
+  // des lettres (« 12/05/26TX123456 ») est une reference : RE_REF s'en charge.
+  var RE_JOUR = /(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:(?:19|20)\d{2}|\d{2})(?!\d)/g;
+  var RE_CHIFFRE_AVANT = new RegExp("\\d" + SEP + "$");
+  var RE_CHIFFRE_APRES = new RegExp("^" + SEP + "\\d");
+  var RE_JETON_AVANT = /[A-Za-z][A-Za-z0-9.\-_\/]{0,40}$/, RE_JETON_APRES = /^[A-Za-z0-9.\-_\/]{0,40}[A-Za-z]/;
+  var RE_HEURE_AVANT = /(?:^|\D)\d{1,2}\s?[h:]\s?\d{2},?\s$/;
+  var RE_HEURE_APRES = /^\s+\d{1,2}\s?[h:]\s?\d{2}(?!\d)/;
+
+  function protegerDates(texte, store) {
+    return texte.replace(RE_JOUR, function (date, position) {
+      var avant = texte.slice(Math.max(0, position - 41), position);
+      var apres = texte.slice(position + date.length, position + date.length + 41);
+      var anneeComplete = /\d{4}$/.test(date);
+      if (/\d\/?$/.test(avant) || /^\/\d/.test(apres)) return date;
+      if (RE_JETON_AVANT.test(avant) || RE_JETON_APRES.test(apres)) return date;
+      if (!anneeComplete && ((RE_CHIFFRE_AVANT.test(avant) && !RE_HEURE_AVANT.test(avant)) ||
+          (RE_CHIFFRE_APRES.test(apres) && !RE_HEURE_APRES.test(apres)))) return date;
+      store.push(date);
+      return "\u0000" + (store.length - 1) + "\u0000";
+    });
+  }
 
   var DEVISE = "(?:f\\s?cfa|fcfa|cfa|xof|francs?|frs?|f)";
   var NOMBRE = "\\d{1,3}(?:[\\s.,\\u00a0]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?";
@@ -108,11 +163,12 @@
 
   // References de transaction : un jeton qui melange lettres et chiffres, 6 caracteres ou plus.
   // (sans lookbehind : les anciens Safari iOS ne le comprennent pas)
-  var RE_REF = /(^|[^\w\u0000])((?=[A-Za-z0-9.\-_\/]*\d)(?=[A-Za-z0-9.\-_\/]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9.\-_\/]{4,}[A-Za-z0-9])(?![\w])/g;
+  var RE_REF = /(^|[^A-Za-z0-9\u0000])((?=[A-Za-z0-9.\-_\/]*\d)(?=[A-Za-z0-9.\-_\/]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9.\-_\/]{4,}[A-Za-z0-9])(?![A-Za-z0-9])/g;
 
   var RE_DATE = /\b\d{1,2}[\/.\-]\d{1,2}[\/.\-](?:\d{4}|\d{2})\b|\b\d{1,2}\s?[h:]\s?\d{2}\b/g;
   var RE_ANNEE = /\b(?:19|20)\d{2}\b/g;
-  var RE_CODE = /\b\d{4,8}\b/g;
+  // « _ » entoure les mots en italique sur WhatsApp (« _482913_ ») : il ne fait pas partie du code.
+  var RE_CODE = /(^|[^A-Za-z0-9])(?!(?:19|20)\d{2}(?![A-Za-z0-9]))\d{4,8}(?![A-Za-z0-9])/g;
 
   // Noms : apres un marqueur, ou mots reconnus dans les listes.
   var MARQUEURS = "(?:de|du|à|a|par|pour|chez|avec|from|to|M\\.|Mr\\.?|Mme|Mlle|Monsieur|Madame|Mademoiselle|Dr\\.?|cher|chère|bonjour|bonsoir|salut|salam|nom|prénom|bénéficiaire|beneficiaire|expéditeur|expediteur|destinataire|titulaire|client)";
@@ -165,7 +221,9 @@
 
   function masquerNomsConnus(texte) {
     return texte.replace(RE_MOT_CAP, function (tout, avant, mot) {
-      return estNomProbable(mot) ? avant + J.nom : tout;
+      // « Diop-[NUMÉRO] », « Awa-Diop » : le trait d'union ne doit pas cacher un nom connu
+      var bord = /['’-]*$/.exec(mot)[0];
+      return mot.split(/['’-]/).some(estNomProbable) ? avant + J.nom + bord : tout;
     }).replace(/\[NOM\](?:\s+\[NOM\])+/g, J.nom);
   }
 
@@ -178,31 +236,63 @@
     if (domaines.indexOf(hote) < 0) domaines.push(hote);
     var chemin = m[3] || "";
     // un numero ou un identifiant peut se cacher dans le chemin (wa.me/2217..., /suivi/AB12CD34)
-    chemin = chemin.replace(/(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{6,}/g, J.ref)
+    chemin = masquerNumeros(chemin.replace(/(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{6,}/g, J.ref))
+                   .replace(RE_LONG_CHEMIN, J.tel)
                    .replace(/\d{6,}/g, J.tel);
     var requete = m[4] ? "?" + J.params : "";
     return m[1] + m[2] + chemin + requete + fin;
+  }
+
+  // « wa.me/77 123 45 67 », « ...?tel=77 123 45 67 » : l'adresse s'arrete a l'espace et emporterait
+  // le debut du numero. Ces chiffres de fin (sept au plus : au-dela, le numero est deja entier)
+  // restent dans le texte, pour etre masques avec la suite.
+  var RE_CHIFFRES_FIN = /(?:^|[^0-9A-Za-zÀ-ÿ.,\-_()\[\]+])([+(\[]{0,2}\d(?:[.,\-_()\[\]+]*\d){0,6}[.,\-_()\[\]+]*)$/;
+  function protegerUrls(texte, store, domaines) {
+    return texte.replace(RE_URL, function (url, position) {
+      var suite = texte.slice(position + url.length, position + url.length + 20);
+      var fin = RE_CHIFFRE_APRES.test(suite) ? RE_CHIFFRES_FIN.exec(url) : null;
+      var chiffres = fin ? fin[1] : "";
+      if (chiffres) url = url.slice(0, url.length - chiffres.length);
+      store.push(nettoyerUrl(url, domaines));
+      return "\u0000" + (store.length - 1) + "\u0000" + (chiffres && /[?#]/.test(url) ? " " : "") + chiffres;
+    });
+  }
+
+  function apresPrefixe(_, avant) { return avant + J.tel; }
+  function masquerNumeros(texte) {
+    return texte.replace(RE_TEL_SN, apresPrefixe).replace(RE_TEL_INTL, J.tel);
+  }
+
+  // NFKC ramene les chiffres « exotiques » (pleine chasse, exposants...) a 0-9 ; les chiffres
+  // arabes sont convertis. On retire ce qui sert a couper un numero sans se voir : caracteres
+  // de controle, invisibles, sens d'ecriture, et decorations (emoji « 7 » encadre, soulignement).
+  function normaliser(texte) {
+    return String(texte || "").normalize("NFKC")
+      .replace(/[\u0000-\u0008\u000E-\u001F\u007F\u00AD\u0300-\u036F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u20E3\uFE00-\uFE0F\uFEFF]/g, "")
+      .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (c) {
+        return String(c.charCodeAt(0) - (c < "\u06F0" ? 0x0660 : 0x06F0));
+      });
   }
 
   // ---------------------------------------------------------------------------- API
   function masquer(texte) {
     var domaines = [];
     var store = [];
-    // NFKC ramene les chiffres « exotiques » (pleine chasse, exposants...) a 0-9, et on retire
-    // les caracteres invisibles qui servent a couper un numero pour echapper au masquage.
-    var t = String(texte || "").normalize("NFKC").replace(/[\u0000\u00AD\u200B-\u200F\u2060-\u2064\uFEFF]/g, "");
+    var t = normaliser(texte);
 
     t = t.replace(RE_EMAIL, J.email);
-    t = proteger(t, RE_URL, store, function (u) { return nettoyerUrl(u, domaines); });
+    t = protegerUrls(t, store, domaines);
+    t = protegerDates(t, store);
+    // avant les montants : sinon « 77 123 45 67F » devient « 77 123 45 [MONTANT] »
+    t = t.replace(RE_TEL_SN, apresPrefixe);
     t = t.replace(RE_MONTANT, J.montant);
     t = t.replace(RE_MONTANT_MOT, function (_, mot, esp) { return mot + esp + J.montant; });
-    t = t.replace(RE_TEL_SN, J.tel);
-    t = t.replace(RE_TEL_INTL, J.tel);
+    t = masquerNumeros(t).replace(RE_LONG_COUPE, apresPrefixe);
     t = t.replace(RE_REF, function (_, avant) { return avant + J.ref; });
     t = t.replace(RE_LONG, J.tel);
     t = proteger(t, RE_DATE, store);
     t = proteger(t, RE_ANNEE, store);
-    t = t.replace(RE_CODE, J.code);
+    t = t.replace(RE_CODE, function (_, avant) { return avant + J.code; });
     t = masquerNomsApresTitre(t);
     t = masquerNomsApresMarqueur(t);
     t = masquerNomsConnus(t);
@@ -220,7 +310,7 @@
 
   // Normalise un numero d'expediteur pour l'empreinte serveur (chiffres seuls, indicatif 221).
   function normaliserNumero(n) {
-    var d = String(n || "").normalize("NFKC").replace(/\D/g, "");
+    var d = normaliser(n).replace(/\D/g, "");
     if (d.indexOf("00") === 0) d = d.slice(2);
     if (d.length === 9 && /^(?:7[0-8]|3[03])/.test(d)) d = "221" + d;
     return d.length >= 8 && d.length <= 15 ? d : "";

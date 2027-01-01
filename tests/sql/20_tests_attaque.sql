@@ -69,4 +69,3 @@ do $$ begin
 end $$;
 
 delete from public.signalements;
-\echo 'Tous les tests SQL sont passes.'
